@@ -157,13 +157,13 @@
       transform: scale(1);
     }
     @keyframes bubbleBreath {
-      0%   { transform: scale(0.86); opacity: 0.45; }
-      34%  { transform: scale(0.64); opacity: 0.06; }
-      76%  { transform: scale(1.04); opacity: 0.96; }
-      100% { transform: scale(1);    opacity: 1; }
+      0%   { transform: scale(0.92, 0.88); opacity: 0.76; }
+      38%  { transform: scale(0.88, 0.76); opacity: 0.48; }
+      78%  { transform: scale(1.03, 1.02); opacity: 0.96; }
+      100% { transform: scale(1, 1);       opacity: 1; }
     }
     .nav-bubble.breathing .nav-bubble-inner {
-      animation: bubbleBreath 0.64s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      animation: bubbleBreath 0.56s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
     .nav-links a {
       position: relative;
@@ -928,8 +928,8 @@
         const cx = r.left + r.width / 2;
         const halfW = r.width / 2;
         const edgeRatio = Math.max(0, Math.min(1, (Math.abs(mx - cx) - halfW * 0.42) / (halfW * 0.85)));
-        const scaleVal = 1 - edgeRatio * 0.16;      // 1.0 -> 0.84 near edge
-        const opacityVal = 1 - edgeRatio * 0.58;    // 1.0 -> 0.42 near edge
+        const scaleVal = 1 - edgeRatio * 0.10;      // 1.0 -> 0.90 near edge
+        const opacityVal = 1 - edgeRatio * 0.28;    // 1.0 -> 0.72 near edge (stays clearly visible)
         navBubbleInner.style.transform = `scale(${scaleVal.toFixed(3)})`;
         navBubbleInner.style.opacity = `${opacityVal.toFixed(3)}`;
       }
