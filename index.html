@@ -131,13 +131,12 @@
       left: 0;
       height: calc(100% - 10px);
       border-radius: var(--radius-pill);
-      background: var(--bg-layer-2);
+      background: transparent;
       z-index: 1;
       opacity: 0;
       pointer-events: none;
-      transform-origin: center center;
-      transition: transform 0.52s cubic-bezier(0.22, 1, 0.36, 1),
-                  width 0.52s cubic-bezier(0.22, 1, 0.36, 1),
+      transition: transform 0.54s cubic-bezier(0.22, 1, 0.36, 1),
+                  width 0.54s cubic-bezier(0.22, 1, 0.36, 1),
                   opacity 0.38s cubic-bezier(0.4, 0, 0.2, 1);
       will-change: transform, width, opacity;
     }
@@ -147,18 +146,24 @@
       height: 100%;
       border-radius: inherit;
       background: var(--bg-layer-2);
-      transform: scale(0.84, 0.78);
-      transition: transform 0.48s cubic-bezier(0.34, 1.45, 0.64, 1);
+      transform-origin: center center;
+      transform: scale(0.78);
+      transition: transform 0.46s cubic-bezier(0.34, 1.4, 0.64, 1);
     }
     .nav-bubble.visible {
       opacity: 1;
     }
     .nav-bubble.visible .nav-bubble-inner {
-      transform: scale(1, 1);
+      transform: scale(1);
     }
-    .nav-bubble.morphing .nav-bubble-inner {
-      transform: scale(0.82, 0.76);
-      transition: transform 0.16s cubic-bezier(0.4, 0, 1, 1);
+    @keyframes bubbleBreath {
+      0%   { transform: scale(1);    opacity: 1; }
+      35%  { transform: scale(0.74); opacity: 0.72; }
+      78%  { transform: scale(1.04); opacity: 1; }
+      100% { transform: scale(1);    opacity: 1; }
+    }
+    .nav-bubble.breathing .nav-bubble-inner {
+      animation: bubbleBreath 0.54s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
     .nav-links a {
       position: relative;
@@ -851,7 +856,7 @@
     const navLinksEl = document.getElementById("navLinks");
     const navBubble = document.getElementById("navBubble");
     const progressBar = document.getElementById("scrollProgress");
-    let morphTimer = null;
+    let lastHoverTarget = null;
 
     function glideHoverBubble(targetEl) {
       if (!targetEl || window.innerWidth <= 720) return;
@@ -860,33 +865,33 @@
 
       // If hovering the already-active black item, gently shrink & fade out the grey hover pill
       if (targetEl.classList.contains("active")) {
-        navBubble.classList.remove("visible", "morphing");
+        navBubble.classList.remove("visible", "breathing");
+        lastHoverTarget = null;
         navBubble.style.width = `${rect.width}px`;
         navBubble.style.transform = `translateX(${rect.left - parentRect.left}px)`;
         return;
       }
 
-      clearTimeout(morphTimer);
-      // Phase 1: subtle contract while gliding to new target
-      if (navBubble.classList.contains("visible")) {
-        navBubble.classList.add("morphing");
-      }
+      const wasVisible = navBubble.classList.contains("visible");
       navBubble.style.width = `${rect.width}px`;
       navBubble.style.transform = `translateX(${rect.left - parentRect.left}px)`;
       navBubble.classList.add("visible");
 
-      // Phase 2: elastic non-linear expand into target's exact size
-      morphTimer = setTimeout(() => {
-        navBubble.classList.remove("morphing");
-      }, 145);
+      // Trigger proportional shrink -> glide -> elastic expand keyframe on every item-to-item move
+      if (wasVisible && lastHoverTarget !== targetEl) {
+        navBubble.classList.remove("breathing");
+        void navBubble.offsetWidth;
+        navBubble.classList.add("breathing");
+      }
+      lastHoverTarget = targetEl;
     }
 
     navItems.forEach((link) => {
       link.addEventListener("mouseenter", () => glideHoverBubble(link));
     });
     navLinksEl.addEventListener("mouseleave", () => {
-      clearTimeout(morphTimer);
-      navBubble.classList.remove("visible", "morphing");
+      navBubble.classList.remove("visible", "breathing");
+      lastHoverTarget = null;
     });
 
     function updateScrollUI() {
