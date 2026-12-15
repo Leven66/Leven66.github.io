@@ -111,8 +111,9 @@
     }
     .brand-mark:hover { transform: scale(1.06); }
 
-    /* Centered immersive glass pill nav */
+    /* Centered immersive glass pill nav with liquid-bubble sliding indicator */
     .nav-links {
+      position: relative;
       display: flex;
       align-items: center;
       gap: 4px;
@@ -124,18 +125,38 @@
       border: 1px solid var(--border);
       box-shadow: var(--shadow-soft);
     }
+    .nav-bubble {
+      position: absolute;
+      top: 5px;
+      left: 0;
+      height: calc(100% - 10px);
+      border-radius: var(--radius-pill);
+      background: var(--pill-bg);
+      z-index: 1;
+      pointer-events: none;
+      transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+                  width 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+                  opacity 0.25s ease;
+    }
     .nav-links a {
+      position: relative;
+      z-index: 2;
       text-decoration: none;
       color: var(--ink-muted);
       font-size: 0.84rem;
       font-weight: 500;
       padding: 7px 15px;
       border-radius: var(--radius-pill);
-      transition: background 0.25s ease, color 0.25s ease;
+      transition: background 0.28s ease, color 0.28s ease;
     }
-    .nav-links a:hover,
+    /* Active section always retains a soft grey pill anchor when bubble glides elsewhere */
     .nav-links a.active {
-      background: var(--pill-bg);
+      background: var(--bg-layer-2);
+      color: var(--ink-primary);
+    }
+    /* Item currently covered by the liquid black bubble gets crisp inverted text */
+    .nav-links a.bubble-focus {
+      background: transparent;
       color: var(--pill-text);
     }
 
@@ -544,6 +565,8 @@
       }
       .nav-links.open { display: flex; }
       .nav-links a { text-align: center; padding: 11px 14px; }
+      .nav-bubble { display: none; }
+      .nav-links a.active { background: var(--pill-bg); color: var(--pill-text); }
       section { padding: 72px 0; }
       .hero { min-height: 82vh; padding: 104px 20px 64px; }
     }
@@ -557,6 +580,7 @@
     <a href="#top" class="brand-mark" aria-label="Yiyuan Gong Home">YG</a>
 
     <div class="nav-links" id="navLinks">
+      <span class="nav-bubble" id="navBubble" aria-hidden="true"></span>
       <a href="#about" class="nav-item active">About</a>
       <a href="#projects" class="nav-item">Work</a>
       <a href="#craft" class="nav-item">Craft</a>
@@ -800,10 +824,39 @@
     }, { threshold: 0.14, rootMargin: "0px 0px -36px 0px" });
     revealEls.forEach((el) => observer.observe(el));
 
-    // 3. Sticky Nav Active Highlight & Scroll Progress
+    // 3. Sticky Nav Active Highlight, Liquid-Bubble Glider & Scroll Progress
     const sections = document.querySelectorAll("section[id]");
     const navItems = document.querySelectorAll(".nav-item");
+    const navLinksEl = document.getElementById("navLinks");
+    const navBubble = document.getElementById("navBubble");
     const progressBar = document.getElementById("scrollProgress");
+    let hoveredNav = null;
+
+    function moveBubbleTo(targetEl) {
+      if (!targetEl || window.innerWidth <= 720) return;
+      const parentRect = navLinksEl.getBoundingClientRect();
+      const rect = targetEl.getBoundingClientRect();
+      navBubble.style.width = `${rect.width}px`;
+      navBubble.style.transform = `translateX(${rect.left - parentRect.left}px)`;
+      navItems.forEach((el) => el.classList.toggle("bubble-focus", el === targetEl));
+    }
+
+    navItems.forEach((link) => {
+      link.addEventListener("mouseenter", () => {
+        hoveredNav = link;
+        moveBubbleTo(link);
+      });
+    });
+    navLinksEl.addEventListener("mouseleave", () => {
+      hoveredNav = null;
+      const activeEl = document.querySelector(".nav-item.active") || navItems[0];
+      moveBubbleTo(activeEl);
+    });
+    window.addEventListener("resize", () => {
+      const target = hoveredNav || document.querySelector(".nav-item.active") || navItems[0];
+      moveBubbleTo(target);
+    });
+
     function updateScrollUI() {
       const scrollTop = window.scrollY;
       const docHeight = document.documentElement.scrollHeight - window.innerHeight;
@@ -816,11 +869,16 @@
       if (window.innerHeight + scrollTop >= document.documentElement.scrollHeight - 40) {
         currentId = "contact";
       }
+      let activeEl = navItems[0];
       navItems.forEach((link) => {
-        link.classList.toggle("active", link.getAttribute("href") === `#${currentId}`);
+        const isActive = link.getAttribute("href") === `#${currentId}`;
+        link.classList.toggle("active", isActive);
+        if (isActive) activeEl = link;
       });
+      if (!hoveredNav) moveBubbleTo(activeEl);
     }
     window.addEventListener("scroll", updateScrollUI, { passive: true });
+    window.addEventListener("load", updateScrollUI);
     updateScrollUI();
 
     // 4. Mobile Hamburger Toggle
