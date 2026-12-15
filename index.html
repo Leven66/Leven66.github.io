@@ -17,6 +17,7 @@
       --bg-layer-1: #f6f7f9;
       --bg-layer-2: #eceff3;
       --bg-layer-3: #e1e5ec;
+      --hover-pill-bg: #d7dce5;
       --bg-glass: rgba(255, 255, 255, 0.72);
       --ink-primary: #0a0b0e;
       --ink-secondary: #2e3440;
@@ -40,6 +41,7 @@
       --bg-layer-1: #12141a;
       --bg-layer-2: #1b1f27;
       --bg-layer-3: #252b36;
+      --hover-pill-bg: #2c3340;
       --bg-glass: rgba(12, 14, 19, 0.72);
       --ink-primary: #f8fafc;
       --ink-secondary: #cbd5e1;
@@ -145,9 +147,9 @@
       width: 100%;
       height: 100%;
       border-radius: inherit;
-      background: var(--bg-layer-2);
+      background: var(--hover-pill-bg);
       transform-origin: center center;
-      transform: scale(0.78);
+      transform: scale(0.84);
       transition: transform 0.46s cubic-bezier(0.34, 1.4, 0.64, 1);
     }
     .nav-bubble.visible {
@@ -157,9 +159,9 @@
       transform: scale(1);
     }
     @keyframes bubbleBreath {
-      0%   { transform: scale(0.92, 0.88); opacity: 0.76; }
-      38%  { transform: scale(0.88, 0.76); opacity: 0.48; }
-      78%  { transform: scale(1.03, 1.02); opacity: 0.96; }
+      0%   { transform: scale(0.90, 0.86); opacity: 0.72; }
+      38%  { transform: scale(0.84, 0.72); opacity: 0.36; }
+      78%  { transform: scale(1.04, 1.02); opacity: 0.96; }
       100% { transform: scale(1, 1);       opacity: 1; }
     }
     .nav-bubble.breathing .nav-bubble-inner {
@@ -862,26 +864,43 @@
     let isAnimatingSnap = false;
     let animClearTimer = null;
 
+    function parkBubbleOnActive() {
+      const activeEl = document.querySelector(".nav-item.active") || navItems[0];
+      if (!activeEl || window.innerWidth <= 720) return;
+      const parentRect = navLinksEl.getBoundingClientRect();
+      const rect = activeEl.getBoundingClientRect();
+      navBubble.style.width = `${rect.width}px`;
+      navBubble.style.transform = `translateX(${rect.left - parentRect.left}px)`;
+    }
+
     function snapBubbleTo(targetEl) {
       if (!targetEl || window.innerWidth <= 720) return;
       const parentRect = navLinksEl.getBoundingClientRect();
       const rect = targetEl.getBoundingClientRect();
 
-      // If snapping onto the active black anchor, smoothly shrink & fade out grey pill
+      // If snapping onto the active black anchor, glide back behind it and fade out
       if (targetEl.classList.contains("active")) {
+        navBubble.style.width = `${rect.width}px`;
+        navBubble.style.transform = `translateX(${rect.left - parentRect.left}px)`;
         navBubble.classList.remove("visible", "breathing");
         navBubbleInner.style.transform = "";
         navBubbleInner.style.opacity = "";
-        snappedTarget = null;
+        snappedTarget = targetEl;
         return;
       }
 
-      const wasVisible = navBubble.classList.contains("visible");
+      // If starting fresh from active black anchor, ensure bubble starts parked behind active item
+      if (!navBubble.classList.contains("visible")) {
+        parkBubbleOnActive();
+        void navBubble.offsetWidth;
+      }
+
       navBubble.style.width = `${rect.width}px`;
       navBubble.style.transform = `translateX(${rect.left - parentRect.left}px)`;
       navBubble.classList.add("visible");
 
-      if (wasVisible && snappedTarget && snappedTarget !== targetEl) {
+      // Play visible droplet shrink-glide-expand on EVERY move (including leaving the black active item)
+      if (snappedTarget !== targetEl) {
         navBubbleInner.style.transform = "";
         navBubbleInner.style.opacity = "";
         navBubble.classList.remove("breathing");
@@ -892,10 +911,7 @@
         animClearTimer = setTimeout(() => {
           isAnimatingSnap = false;
           navBubble.classList.remove("breathing");
-        }, 650);
-      } else {
-        navBubbleInner.style.transform = "scale(1)";
-        navBubbleInner.style.opacity = "1";
+        }, 580);
       }
       snappedTarget = targetEl;
     }
@@ -939,6 +955,7 @@
       clearTimeout(animClearTimer);
       isAnimatingSnap = false;
       snappedTarget = null;
+      parkBubbleOnActive();
       navBubble.classList.remove("visible", "breathing");
       navBubbleInner.style.transform = "";
       navBubbleInner.style.opacity = "";
