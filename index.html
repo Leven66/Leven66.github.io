@@ -864,13 +864,20 @@
     let isAnimatingSnap = false;
     let animClearTimer = null;
 
-    function parkBubbleOnActive() {
+    function parkBubbleOnActive(instant = false) {
       const activeEl = document.querySelector(".nav-item.active") || navItems[0];
       if (!activeEl || window.innerWidth <= 720) return;
       const parentRect = navLinksEl.getBoundingClientRect();
       const rect = activeEl.getBoundingClientRect();
+      if (instant) {
+        navBubble.style.transition = "none";
+      }
       navBubble.style.width = `${rect.width}px`;
       navBubble.style.transform = `translateX(${rect.left - parentRect.left}px)`;
+      if (instant) {
+        void navBubble.offsetWidth;
+        navBubble.style.transition = "";
+      }
     }
 
     function snapBubbleTo(targetEl) {
@@ -889,10 +896,9 @@
         return;
       }
 
-      // If starting fresh from active black anchor, ensure bubble starts parked behind active item
+      // If starting fresh from active black anchor, silently park behind active item then glide out
       if (!navBubble.classList.contains("visible")) {
-        parkBubbleOnActive();
-        void navBubble.offsetWidth;
+        parkBubbleOnActive(true);
       }
 
       navBubble.style.width = `${rect.width}px`;
@@ -955,7 +961,7 @@
       clearTimeout(animClearTimer);
       isAnimatingSnap = false;
       snappedTarget = null;
-      parkBubbleOnActive();
+      // Fade out and softly contract IN PLACE without sliding back to active item
       navBubble.classList.remove("visible", "breathing");
       navBubbleInner.style.transform = "";
       navBubbleInner.style.opacity = "";
