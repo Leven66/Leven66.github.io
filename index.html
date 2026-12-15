@@ -111,7 +111,7 @@
     }
     .brand-mark:hover { transform: scale(1.06); }
 
-    /* Centered immersive glass pill nav with liquid-bubble sliding indicator */
+    /* Centered immersive glass pill nav with persistent black active anchor + elastic grey hover bubble */
     .nav-links {
       position: relative;
       display: flex;
@@ -131,12 +131,34 @@
       left: 0;
       height: calc(100% - 10px);
       border-radius: var(--radius-pill);
-      background: var(--pill-bg);
+      background: var(--bg-layer-2);
       z-index: 1;
+      opacity: 0;
       pointer-events: none;
-      transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1),
-                  width 0.42s cubic-bezier(0.22, 1, 0.36, 1),
-                  opacity 0.25s ease;
+      transform-origin: center center;
+      transition: transform 0.52s cubic-bezier(0.22, 1, 0.36, 1),
+                  width 0.52s cubic-bezier(0.22, 1, 0.36, 1),
+                  opacity 0.38s cubic-bezier(0.4, 0, 0.2, 1);
+      will-change: transform, width, opacity;
+    }
+    .nav-bubble-inner {
+      display: block;
+      width: 100%;
+      height: 100%;
+      border-radius: inherit;
+      background: var(--bg-layer-2);
+      transform: scale(0.84, 0.78);
+      transition: transform 0.48s cubic-bezier(0.34, 1.45, 0.64, 1);
+    }
+    .nav-bubble.visible {
+      opacity: 1;
+    }
+    .nav-bubble.visible .nav-bubble-inner {
+      transform: scale(1, 1);
+    }
+    .nav-bubble.morphing .nav-bubble-inner {
+      transform: scale(0.82, 0.76);
+      transition: transform 0.16s cubic-bezier(0.4, 0, 1, 1);
     }
     .nav-links a {
       position: relative;
@@ -147,16 +169,15 @@
       font-weight: 500;
       padding: 7px 15px;
       border-radius: var(--radius-pill);
-      transition: background 0.28s ease, color 0.28s ease;
+      transition: background 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+                  color 0.32s cubic-bezier(0.22, 1, 0.36, 1);
     }
-    /* Active section always retains a soft grey pill anchor when bubble glides elsewhere */
-    .nav-links a.active {
-      background: var(--bg-layer-2);
+    .nav-links a:hover:not(.active) {
       color: var(--ink-primary);
     }
-    /* Item currently covered by the liquid black bubble gets crisp inverted text */
-    .nav-links a.bubble-focus {
-      background: transparent;
+    /* Active section ALWAYS stays solid black anchor */
+    .nav-links a.active {
+      background: var(--pill-bg);
       color: var(--pill-text);
     }
 
@@ -580,7 +601,7 @@
     <a href="#top" class="brand-mark" aria-label="Yiyuan Gong Home">YG</a>
 
     <div class="nav-links" id="navLinks">
-      <span class="nav-bubble" id="navBubble" aria-hidden="true"></span>
+      <span class="nav-bubble" id="navBubble" aria-hidden="true"><span class="nav-bubble-inner"></span></span>
       <a href="#about" class="nav-item active">About</a>
       <a href="#projects" class="nav-item">Work</a>
       <a href="#craft" class="nav-item">Craft</a>
@@ -824,37 +845,48 @@
     }, { threshold: 0.14, rootMargin: "0px 0px -36px 0px" });
     revealEls.forEach((el) => observer.observe(el));
 
-    // 3. Sticky Nav Active Highlight, Liquid-Bubble Glider & Scroll Progress
+    // 3. Persistent Black Active Anchor + Non-Linear Breathing Grey Hover Bubble
     const sections = document.querySelectorAll("section[id]");
     const navItems = document.querySelectorAll(".nav-item");
     const navLinksEl = document.getElementById("navLinks");
     const navBubble = document.getElementById("navBubble");
     const progressBar = document.getElementById("scrollProgress");
-    let hoveredNav = null;
+    let morphTimer = null;
 
-    function moveBubbleTo(targetEl) {
+    function glideHoverBubble(targetEl) {
       if (!targetEl || window.innerWidth <= 720) return;
       const parentRect = navLinksEl.getBoundingClientRect();
       const rect = targetEl.getBoundingClientRect();
+
+      // If hovering the already-active black item, gently shrink & fade out the grey hover pill
+      if (targetEl.classList.contains("active")) {
+        navBubble.classList.remove("visible", "morphing");
+        navBubble.style.width = `${rect.width}px`;
+        navBubble.style.transform = `translateX(${rect.left - parentRect.left}px)`;
+        return;
+      }
+
+      clearTimeout(morphTimer);
+      // Phase 1: subtle contract while gliding to new target
+      if (navBubble.classList.contains("visible")) {
+        navBubble.classList.add("morphing");
+      }
       navBubble.style.width = `${rect.width}px`;
       navBubble.style.transform = `translateX(${rect.left - parentRect.left}px)`;
-      navItems.forEach((el) => el.classList.toggle("bubble-focus", el === targetEl));
+      navBubble.classList.add("visible");
+
+      // Phase 2: elastic non-linear expand into target's exact size
+      morphTimer = setTimeout(() => {
+        navBubble.classList.remove("morphing");
+      }, 145);
     }
 
     navItems.forEach((link) => {
-      link.addEventListener("mouseenter", () => {
-        hoveredNav = link;
-        moveBubbleTo(link);
-      });
+      link.addEventListener("mouseenter", () => glideHoverBubble(link));
     });
     navLinksEl.addEventListener("mouseleave", () => {
-      hoveredNav = null;
-      const activeEl = document.querySelector(".nav-item.active") || navItems[0];
-      moveBubbleTo(activeEl);
-    });
-    window.addEventListener("resize", () => {
-      const target = hoveredNav || document.querySelector(".nav-item.active") || navItems[0];
-      moveBubbleTo(target);
+      clearTimeout(morphTimer);
+      navBubble.classList.remove("visible", "morphing");
     });
 
     function updateScrollUI() {
@@ -869,13 +901,9 @@
       if (window.innerHeight + scrollTop >= document.documentElement.scrollHeight - 40) {
         currentId = "contact";
       }
-      let activeEl = navItems[0];
       navItems.forEach((link) => {
-        const isActive = link.getAttribute("href") === `#${currentId}`;
-        link.classList.toggle("active", isActive);
-        if (isActive) activeEl = link;
+        link.classList.toggle("active", link.getAttribute("href") === `#${currentId}`);
       });
-      if (!hoveredNav) moveBubbleTo(activeEl);
     }
     window.addEventListener("scroll", updateScrollUI, { passive: true });
     window.addEventListener("load", updateScrollUI);
