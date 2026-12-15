@@ -157,13 +157,13 @@
       transform: scale(1);
     }
     @keyframes bubbleBreath {
-      0%   { transform: scale(1);    opacity: 1; }
-      36%  { transform: scale(0.72); opacity: 0.25; }
-      78%  { transform: scale(1.03); opacity: 0.94; }
+      0%   { transform: scale(0.86); opacity: 0.45; }
+      34%  { transform: scale(0.64); opacity: 0.06; }
+      76%  { transform: scale(1.04); opacity: 0.96; }
       100% { transform: scale(1);    opacity: 1; }
     }
     .nav-bubble.breathing .nav-bubble-inner {
-      animation: bubbleBreath 0.62s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      animation: bubbleBreath 0.64s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
     .nav-links a {
       position: relative;
@@ -856,19 +856,22 @@
     const navLinksEl = document.getElementById("navLinks");
     const navBubble = document.getElementById("navBubble");
     const progressBar = document.getElementById("scrollProgress");
-    let lastHoverTarget = null;
+    const navBubbleInner = navBubble.querySelector(".nav-bubble-inner");
+    let snappedTarget = null;
+    let isAnimatingSnap = false;
+    let animClearTimer = null;
 
-    function glideHoverBubble(targetEl) {
+    function snapBubbleTo(targetEl) {
       if (!targetEl || window.innerWidth <= 720) return;
       const parentRect = navLinksEl.getBoundingClientRect();
       const rect = targetEl.getBoundingClientRect();
 
-      // If hovering the already-active black item, gently shrink & fade out the grey hover pill
+      // If snapping onto the active black anchor, smoothly shrink & fade out grey pill
       if (targetEl.classList.contains("active")) {
         navBubble.classList.remove("visible", "breathing");
-        lastHoverTarget = null;
-        navBubble.style.width = `${rect.width}px`;
-        navBubble.style.transform = `translateX(${rect.left - parentRect.left}px)`;
+        navBubbleInner.style.transform = "";
+        navBubbleInner.style.opacity = "";
+        snappedTarget = null;
         return;
       }
 
@@ -877,21 +880,67 @@
       navBubble.style.transform = `translateX(${rect.left - parentRect.left}px)`;
       navBubble.classList.add("visible");
 
-      // Trigger proportional shrink -> glide -> elastic expand keyframe on every item-to-item move
-      if (wasVisible && lastHoverTarget !== targetEl) {
+      if (wasVisible && snappedTarget && snappedTarget !== targetEl) {
+        navBubbleInner.style.transform = "";
+        navBubbleInner.style.opacity = "";
         navBubble.classList.remove("breathing");
         void navBubble.offsetWidth;
         navBubble.classList.add("breathing");
+        isAnimatingSnap = true;
+        clearTimeout(animClearTimer);
+        animClearTimer = setTimeout(() => {
+          isAnimatingSnap = false;
+          navBubble.classList.remove("breathing");
+        }, 650);
+      } else {
+        navBubbleInner.style.transform = "scale(1)";
+        navBubbleInner.style.opacity = "1";
       }
-      lastHoverTarget = targetEl;
+      snappedTarget = targetEl;
     }
 
-    navItems.forEach((link) => {
-      link.addEventListener("mouseenter", () => glideHoverBubble(link));
+    // Magnetic detent physics on mousemove across nav bar:
+    // - Moving near the outer edge of current item progressively softens opacity & shrinks scale
+    // - Only snaps to the next item once pointer enters its inner 68% magnetic core zone
+    navLinksEl.addEventListener("mousemove", (e) => {
+      if (window.innerWidth <= 720) return;
+      const mx = e.clientX;
+      let coreMatch = null;
+
+      navItems.forEach((item) => {
+        const r = item.getBoundingClientRect();
+        const cx = r.left + r.width / 2;
+        const coreHalf = (r.width / 2) * 0.68;
+        if (Math.abs(mx - cx) <= coreHalf) {
+          coreMatch = item;
+        }
+      });
+
+      if (coreMatch && coreMatch !== snappedTarget) {
+        snapBubbleTo(coreMatch);
+        return;
+      }
+
+      // Edge tension peel-off while leaving current snapped item before reaching next core
+      if (snappedTarget && !isAnimatingSnap && navBubble.classList.contains("visible")) {
+        const r = snappedTarget.getBoundingClientRect();
+        const cx = r.left + r.width / 2;
+        const halfW = r.width / 2;
+        const edgeRatio = Math.max(0, Math.min(1, (Math.abs(mx - cx) - halfW * 0.42) / (halfW * 0.85)));
+        const scaleVal = 1 - edgeRatio * 0.16;      // 1.0 -> 0.84 near edge
+        const opacityVal = 1 - edgeRatio * 0.58;    // 1.0 -> 0.42 near edge
+        navBubbleInner.style.transform = `scale(${scaleVal.toFixed(3)})`;
+        navBubbleInner.style.opacity = `${opacityVal.toFixed(3)}`;
+      }
     });
+
     navLinksEl.addEventListener("mouseleave", () => {
+      clearTimeout(animClearTimer);
+      isAnimatingSnap = false;
+      snappedTarget = null;
       navBubble.classList.remove("visible", "breathing");
-      lastHoverTarget = null;
+      navBubbleInner.style.transform = "";
+      navBubbleInner.style.opacity = "";
     });
 
     function updateScrollUI() {
